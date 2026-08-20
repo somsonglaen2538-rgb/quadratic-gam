@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เกมพิชิตสมการผลต่างกำลังสอง</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif;background:linear-gradient(135deg,#e8f3ff,#f7ecff);min-height:100vh;color:#172033}
+  .app{max-width:620px;margin:auto;padding:16px}
+  .card{background:#fff;border-radius:24px;padding:20px;box-shadow:0 12px 30px rgba(30,50,90,.14);margin:10px 0}
+  h1{font-size:1.55rem;text-align:center;margin:6px 0}
+  .subtitle{text-align:center;color:#667085;margin:0 0 14px}
+  .stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .stat{background:#f5f7fb;border-radius:14px;padding:8px 12px;font-weight:700}
+  .progress{height:12px;background:#edf0f5;border-radius:20px;overflow:hidden;margin:16px 0}
+  .bar{height:100%;width:0%;background:#2e90fa;transition:.3s}
+  .stage{font-weight:800;color:#6941c6;text-align:center;margin:8px}
+  .question{text-align:center;font-size:1.5rem;font-weight:800;padding:18px 8px}
+  .hint{background:#fff7d6;padding:12px;border-radius:14px;margin:10px 0;font-size:.95rem}
+  .choices{display:grid;gap:10px}
+  button{border:0;border-radius:16px;padding:14px 12px;font-size:1rem;font-weight:700;cursor:pointer}
+  .choice{background:#f5f7fb;color:#172033;text-align:left;border:2px solid transparent}
+  .choice:active{transform:scale(.98)}
+  .choice.correct{background:#d1fadf;border-color:#32d583}
+  .choice.wrong{background:#ffe4e8;border-color:#f04438}
+  .next,.start,.again{width:100%;background:#7f56d9;color:white;margin-top:14px}
+  .next{display:none}
+  .message{text-align:center;font-weight:700;min-height:28px;margin-top:10px}
+  .steps{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+  .step{font-size:.8rem;padding:6px 9px;border-radius:20px;background:#eef1f5}
+  .step.active{background:#d9ccff;color:#4a2c99}
+  .formula{font-size:1.2rem;text-align:center;padding:10px;background:#f8f5ff;border-radius:14px}
+  .small{font-size:.9rem;color:#667085;text-align:center}
+  .result{display:none;text-align:center}
+  .result h2{font-size:2rem}
+  .badge{font-size:3rem}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card" id="game">
+    <h1>🎮 พิชิตสมการกำลังสอง</h1>
+    <p class="subtitle">ภารกิจ: ใช้สูตรผลต่างกำลังสองให้ถูกต้อง!</p>
+
+    <div class="stats">
+      <div class="stat">ข้อ <span id="qNum">1</span>/<span id="total">10</span></div>
+      <div class="stat">⭐ <span id="score">0</span></div>
+      <div class="stat">🔥 <span id="streak">0</span></div>
+    </div>
+
+    <div class="progress"><div class="bar" id="bar"></div></div>
+
+    <div class="steps">
+      <span class="step active" id="s1">👀 มองหา</span>
+      <span class="step" id="s2">✂️ แยก</span>
+      <span class="step" id="s3">💥 แตก</span>
+      <span class="step" id="s4">🎯 ตอบ</span>
+    </div>
+
+    <div class="stage" id="stage"></div>
+    <div class="question" id="question"></div>
+    <div class="hint" id="hint"></div>
+    <div class="choices" id="choices"></div>
+    <div class="message" id="message"></div>
+    <button class="next" id="next">ไปขั้นต่อไป ➜</button>
+  </div>
+
+  <div class="card result" id="result">
+    <div class="badge">🏆</div>
+    <h2>จบภารกิจแล้ว!</h2>
+    <p id="resultText"></p>
+    <div class="formula">จำไว้: <b>เห็นลบ + เห็นกำลังสอง → แยกเป็น 2 วงเล็บ → ตั้งแต่ละวงเล็บ = 0</b></div>
+    <button class="again" onclick="restart()">เล่นอีกครั้ง 🔄</button>
+  </div>
+
+  <p class="small">เคล็ดลับ: “มองหา–แยก–แตก–ตอบ”</p>
+</div>
+
+<script>
+const questions = [
+ {eq:"x² − 25 = 0", a:"x² − 5²", fact:"(x − 5)(x + 5) = 0", split:"x − 5 = 0 หรือ x + 5 = 0", ans:"x = 5 หรือ x = −5"},
+ {eq:"x² − 36 = 0", a:"x² − 6²", fact:"(x − 6)(x + 6) = 0", split:"x − 6 = 0 หรือ x + 6 = 0", ans:"x = 6 หรือ x = −6"},
+ {eq:"4x² − 9 = 0", a:"(2x)² − 3²", fact:"(2x − 3)(2x + 3) = 0", split:"2x − 3 = 0 หรือ 2x + 3 = 0", ans:"x = 3/2 หรือ x = −3/2"},
+ {eq:"9x² − 16 = 0", a:"(3x)² − 4²", fact:"(3x − 4)(3x + 4) = 0", split:"3x − 4 = 0 หรือ 3x + 4 = 0", ans:"x = 4/3 หรือ x = −4/3"},
+ {eq:"16x² − 1 = 0", a:"(4x)² − 1²", fact:"(4x − 1)(4x + 1) = 0", split:"4x − 1 = 0 หรือ 4x + 1 = 0", ans:"x = 1/4 หรือ x = −1/4"},
+ {eq:"25x² − 49 = 0", a:"(5x)² − 7²", fact:"(5x − 7)(5x + 7) = 0", split:"5x − 7 = 0 หรือ 5x + 7 = 0", ans:"x = 7/5 หรือ x = −7/5"},
+ {eq:"x² − 64 = 0", a:"x² − 8²", fact:"(x − 8)(x + 8) = 0", split:"x − 8 = 0 หรือ x + 8 = 0", ans:"x = 8 หรือ x = −8"},
+ {eq:"36x² − 25 = 0", a:"(6x)² − 5²", fact:"(6x − 5)(6x + 5) = 0", split:"6x − 5 = 0 หรือ 6x + 5 = 0", ans:"x = 5/6 หรือ x = −5/6"},
+ {eq:"49x² − 4 = 0", a:"(7x)² − 2²", fact:"(7x − 2)(7x + 2) = 0", split:"7x − 2 = 0 หรือ 7x + 2 = 0", ans:"x = 2/7 หรือ x = −2/7"},
+ {eq:"81x² − 121 = 0", a:"(9x)² − 11²", fact:"(9x − 11)(9x + 11) = 0", split:"9x − 11 = 0 หรือ 9x + 11 = 0", ans:"x = 11/9 หรือ x = −11/9"}
+];
+
+let q=0, step=0, score=0, streak=0, locked=false;
+const stageTitles=["👀 ด่านที่ 1: มองหา","✂️ ด่านที่ 2: แยกตัวประกอบ","💥 ด่านที่ 3: แตกสมการ","🎯 ด่านที่ 4: คำตอบ"];
+
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function setSteps(){
+  for(let i=1;i<=4;i++) document.getElementById("s"+i).classList.toggle("active",i===step+1);
+}
+function render(){
+  locked=false;
+  const d=questions[q];
+  document.getElementById("qNum").textContent=q+1;
+  document.getElementById("score").textContent=score;
+  document.getElementById("streak").textContent=streak;
+  document.getElementById("bar").style.width=((q/10)*100)+"%";
+  document.getElementById("stage").textContent=stageTitles[step];
+  document.getElementById("message").textContent="";
+  document.getElementById("next").style.display="none";
+  setSteps();
+
+  let prompt, hint, correct, wrong;
+  if(step===0){
+    prompt="สมการ: "+d.eq;
+    hint="มองหาว่าแต่ละพจน์เขียนเป็นกำลังสองได้อย่างไร";
+    correct=d.a;
+    wrong=["x² + 5²","(x − 5)²","x² − 5"];
+  } else if(step===1){
+    prompt=d.a+" = 0";
+    hint="ใช้สูตร A² − B² = (A − B)(A + B)";
+    correct=d.fact;
+    wrong=["("+d.a.replace("²","")+" )² = 0","แยกตัวประกอบไม่ได้","(A − B)² = 0"];
+  } else if(step===2){
+    prompt=d.fact;
+    hint="ถ้า ab = 0 ⇒ a = 0 หรือ b = 0";
+    correct=d.split;
+    wrong=["ทั้งสองวงเล็บต้องเท่ากับ 1","ตั้งผลคูณ = 1","ย้ายทุกอย่างไปอีกข้าง"];
+  } else {
+    prompt=d.split;
+    hint="แก้สมการแต่ละวงเล็บ แล้วรวมคำตอบ";
+    correct=d.ans;
+    wrong=["x = 0 เท่านั้น","x เป็นจำนวนบวกเท่านั้น","ไม่มีคำตอบ"];
+  }
+  document.getElementById("question").textContent=prompt;
+  document.getElementById("hint").textContent="💡 "+hint;
+  const box=document.getElementById("choices");
+  box.innerHTML="";
+  shuffle([correct,...wrong]).forEach(x=>{
+    const b=document.createElement("button");
+    b.className="choice"; b.textContent=x;
+    b.onclick=()=>answer(b,x===correct);
+    box.appendChild(b);
+  });
+}
+function answer(btn,ok){
+  if(locked) return;
+  locked=true;
+  const buttons=[...document.querySelectorAll(".choice")];
+  if(ok){
+    btn.classList.add("correct");
+    score+=10+Math.min(streak*2,10);
+    streak++;
+    document.getElementById("message").textContent="🎉 ถูกต้อง! ไปต่อเลย";
+  }else{
+    btn.classList.add("wrong");
+    streak=0;
+    buttons.find(b=>b.textContent!==btn.textContent && (
+      (step===0&&b.textContent===questions[q].a)||
+      (step===1&&b.textContent===questions[q].fact)||
+      (step===2&&b.textContent===questions[q].split)||
+      (step===3&&b.textContent===questions[q].ans)
+    ))?.classList.add("correct");
+    document.getElementById("message").textContent="❌ ยังไม่ถูก ลองดูคำตอบสีเขียว";
+  }
+  document.getElementById("score").textContent=score;
+  document.getElementById("streak").textContent=streak;
+  document.getElementById("next").style.display="block";
+}
+document.getElementById("next").onclick=()=>{
+  if(step<3){step++; render();}
+  else {q++; step=0; if(q<questions.length) render(); else finish();}
+};
+function finish(){
+  document.getElementById("game").style.display="none";
+  document.getElementById("result").style.display="block";
+  document.getElementById("resultText").innerHTML="คุณได้ <b>"+score+"</b> คะแนน จาก 10 ข้อ<br>ระดับของคุณ: <b>"+(score>=350?"นักล่าสมการระดับเทพ 👑":score>=250?"ผู้พิชิตสมการ 🥇":"นักสืบผลต่างกำลังสอง 🕵️")+"</b>";
+}
+function restart(){q=0;step=0;score=0;streak=0;document.getElementById("game").style.display="block";document.getElementById("result").style.display="none";render();}
+render();
+</script>
+</body>
+</html>
